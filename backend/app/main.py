@@ -10,6 +10,7 @@ from app.api.data_sources import router as data_sources_router
 from app.api.imports import router as imports_router
 from app.api.trains import router as trains_router
 from app.api.conflicts import router as conflicts_router
+from app.api.graph import router as graph_router
 
 app = FastAPI(
     title="RailRaksha AI",
@@ -31,6 +32,7 @@ app.include_router(stations_router)
 app.include_router(sections_router)
 app.include_router(trains_router)
 app.include_router(conflicts_router)
+app.include_router(graph_router)
 @app.get("/")
 def home():
     return {

@@ -7,6 +7,8 @@ import DataImport from "./pages/DataImport";
 import Stations from "./pages/Stations";
 import Sections from "./pages/Sections";
 import Trains from "./pages/Trains";
+import Conflicts from "./pages/Conflicts";
+
 export default function App() {
   return (
     <I18nProvider>
@@ -15,16 +17,12 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/stations" element={<Stations />} />
-            <Route path="/import" element={<DataImport />} />
-            {["sections", "planner"].map((k) => (
-              <Route key={k} path={"/" + k} element={<Placeholder k={k} />} />
-            ))}
             <Route path="/sections" element={<Sections />} />
-            {["planner"].map((k) => (
-              <Route key={k} path={"/" + k} element={<Placeholder k={k} />} />
-            ))}
+            <Route path="/trains" element={<Trains />} />
+            <Route path="/conflicts" element={<Conflicts />} />
+            <Route path="/import" element={<DataImport />} />
+            <Route path="/planner" element={<Placeholder k="planner" />} />
           </Route>
-          <Route path="/trains" element={<Trains />} />
         </Routes>
       </BrowserRouter>
     </I18nProvider>

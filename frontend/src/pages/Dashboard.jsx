@@ -3,26 +3,26 @@ import { motion } from "framer-motion";
 import { api } from "../services/api";
 import { useI18n } from "../i18n";
 
-
 const Train3D = lazy(() => import("../components/Train3D"));
 const stats = ["stationsLabel", "sectionsLabel", "blocksLabel", "conflictsLabel"];
-const [sectionCount, setSectionCount] = useState(null);
 
 export default function Dashboard() {
   const { t } = useI18n();
   const [ok, setOk] = useState(null);
   const [stationCount, setStationCount] = useState(null);
+  const [sectionCount, setSectionCount] = useState(null);
 
   useEffect(() => {
     api("/").then(() => setOk(true)).catch(() => setOk(false));
     api("/api/stations/").then((r) => setStationCount(r.length)).catch(() => setStationCount(null));
+    api("/api/sections/").then((r) => setSectionCount(r.length)).catch(() => setSectionCount(null));
   }, []);
-  api("/api/sections/").then((r) => setSectionCount(r.length)).catch(() => setSectionCount(null));
 
-const value = (k) =>
-  k === "stationsLabel" && stationCount !== null ? stationCount
-  : k === "sectionsLabel" && sectionCount !== null ? sectionCount
-  : "—";
+  const value = (k) =>
+    k === "stationsLabel" && stationCount !== null ? stationCount
+    : k === "sectionsLabel" && sectionCount !== null ? sectionCount
+    : "—";
+
   return (
     <div className="space-y-6">
       <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-ir-blue to-[#16408f] text-white">
