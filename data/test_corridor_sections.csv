@@ -1,0 +1,5 @@
+section_code,from_station_code,to_station_code,division_code,distance_km,track_count,status
+TSEC01,TST01,TST02,TESTDIV,12.5,2,ACTIVE
+TSEC02,TST02,TST03,TESTDIV,18,2,ACTIVE
+TSEC03,TST03,TST04,TESTDIV,,1,ACTIVE
+TSEC04,TST04,TST05,TESTDIV,9.5,2,

@@ -1,23 +1,34 @@
-
 from fastapi import FastAPI, Depends
+from fastapi.middleware.cors import CORSMiddleware  # NEW
 from sqlalchemy.orm import Session
 from sqlalchemy import text
-
+from app.api.stations import router as stations_router
+from app.api.sections import router as sections_router
 from app.database.connection import get_db
 from app.models import Station, RailwaySection
 from app.api.data_sources import router as data_sources_router
 from app.api.imports import router as imports_router
-
+from app.api.trains import router as trains_router
 
 app = FastAPI(
     title="RailRaksha AI",
     description="Intelligent Railway Block and Mega-Block Planner",
     version="1.0.0",
 )
+
+# NEW: frontend (Vite) ko backend se baat karne ki permission
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(data_sources_router)
 app.include_router(imports_router)
-
-
+app.include_router(stations_router)
+app.include_router(sections_router)
+app.include_router(trains_router)
 @app.get("/")
 def home():
     return {

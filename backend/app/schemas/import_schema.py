@@ -36,6 +36,8 @@ class ImportRecordResponse(BaseModel):
 class CSVPreviewResponse(BaseModel):
     file_name: str
     file_hash: str
+    dataset_type: str | None = None
+    matched_datasets: list[str] = []
     total_records: int
     valid_records: int
     invalid_records: int

@@ -1,0 +1,4 @@
+train_number,train_name,category,is_active
+T0001,Test Express,EXPRESS,true
+T0002,Test Passenger,PASSENGER,true
+T0003,Test Freight,FREIGHT,true

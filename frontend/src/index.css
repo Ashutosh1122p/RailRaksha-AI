@@ -1,0 +1,12 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --color-ir-blue: #0b2a6f;
+  --color-ir-saffron: #f28c28;
+  --color-ir-green: #138808;
+}
+
+body {
+  font-family: "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Tamil", sans-serif;
+}
