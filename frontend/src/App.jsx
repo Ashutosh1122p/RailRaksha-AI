@@ -8,6 +8,8 @@ import Stations from "./pages/Stations";
 import Sections from "./pages/Sections";
 import Trains from "./pages/Trains";
 import Conflicts from "./pages/Conflicts";
+import Planner from "./pages/Planner"
+import Optimizer from "./pages/Optimizer"
 
 export default function App() {
   return (
@@ -22,7 +24,9 @@ export default function App() {
             <Route path="/conflicts" element={<Conflicts />} />
             <Route path="/import" element={<DataImport />} />
             <Route path="/planner" element={<Placeholder k="planner" />} />
+            <Route path="/planner" element={<Planner />} />
           </Route>
+          <Route path="/optimizer" element={<Optimizer />} />
         </Routes>
       </BrowserRouter>
     </I18nProvider>

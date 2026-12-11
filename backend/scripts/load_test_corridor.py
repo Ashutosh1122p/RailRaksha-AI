@@ -8,6 +8,7 @@ from app.services.dataset_importers import (
     import_timetable_versions,
     import_train_movements,
     import_trains,
+    import_maintenance_requests
 )
 from app.services.section_import_service import import_sections
 from app.services.station_import_service import import_stations
@@ -20,6 +21,7 @@ STEPS = [
     ("test_trains.csv", import_trains),
     ("test_timetable_versions.csv", import_timetable_versions),
     ("test_train_movements.csv", import_train_movements),
+    ("test_maintenance_requests.csv", import_maintenance_requests),
 ]
 
 db = next(get_db())

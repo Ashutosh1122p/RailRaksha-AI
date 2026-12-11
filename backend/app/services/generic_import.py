@@ -14,7 +14,7 @@ from app.services.csv_import_service import validate_csv_file
 
 
 def run_import(db: Session, file_name, content, data_source_id,
-               dataset_type, prepare, build, key_fn):
+               dataset_type, prepare, build, key_fn,after=None):
     """prepare(db) -> ctx dict;  build(row, ctx) -> (error, model_object)."""
     check = validate_csv_file(file_name, content, dataset_type)  # ValueError uthata hai
 
@@ -69,6 +69,8 @@ def run_import(db: Session, file_name, content, data_source_id,
                         db.add(obj)
                         db.flush()
                         target_id = obj.id
+                        if after:
+                            after(db, obj)
                 except IntegrityError:
                     error = "Database rejected this row."
 

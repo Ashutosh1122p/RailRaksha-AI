@@ -24,6 +24,7 @@ from app.services.dataset_importers import (
     import_trains,
     import_timetable_versions,
     import_train_movements,
+    import_maintenance_requests
 )
 
 router = APIRouter(
@@ -119,6 +120,7 @@ IMPORTERS = {
     "trains": import_trains,
     "timetable_versions": import_timetable_versions,
     "train_movements": import_train_movements,
+    "maintenance_requests": import_maintenance_requests,
 }
 
 @router.post(

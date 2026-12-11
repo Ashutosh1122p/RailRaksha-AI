@@ -22,14 +22,8 @@ const DATASETS = {
     "planned_entry_at",
     "planned_exit_at",
   ],
-  maintenance_requests: [
-    "request_code",
-    "department_code",
-    "work_category",
-    "required_duration_minutes",
-  ],
-};
-const SAVEABLE = ["stations", "railway_sections", "trains", "timetable_versions", "train_movements"];
+  maintenance_requests: ["request_code", "department_code", "work_category", "required_duration_minutes", "section_code", "earliest_start_at", "latest_start_at"]};
+const SAVEABLE = ["stations", "railway_sections", "trains", "timetable_versions", "train_movements","maintenance_requests"];
 function Stat({ label, value, color }) {
   return (
     <div

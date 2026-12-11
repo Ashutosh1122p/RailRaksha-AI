@@ -79,11 +79,15 @@ DATASET_SCHEMAS = {
             "department_code",
             "work_category",
             "required_duration_minutes",
+            "section_code",
+            "earliest_start_at",
+            "latest_start_at",
         ],
         "optional": [
+            "preferred_start_at",
             "description",
             "priority",
             "source_reference",
         ],
-    },
+    }
 }

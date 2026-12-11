@@ -1,0 +1,6 @@
+request_code,department_code,work_category,required_duration_minutes,section_code,earliest_start_at,latest_start_at,preferred_start_at,priority,description,source_reference
+REQ-001,ENG,TRACK_INSPECTION,20,TSEC01,2026-12-10 08:50:00,2026-12-10 09:30:00,2026-12-10 08:50:00,NORMAL,Synthetic test request,TEST
+REQ-002,ENG,TRACK_REPAIR,20,TSEC01,2026-12-10 08:50:00,2026-12-10 09:30:00,2026-12-10 09:10:00,NORMAL,Synthetic test request,TEST
+REQ-003,SNT,SIGNAL_MAINTENANCE,20,TSEC01,2026-12-10 08:50:00,2026-12-10 09:30:00,2026-12-10 09:30:00,NORMAL,Synthetic test request,TEST
+REQ-004,SNT,SIGNAL_MAINTENANCE,30,TSEC04,2026-12-10 09:50:00,2026-12-10 11:00:00,2026-12-10 09:50:00,NORMAL,Synthetic test request,TEST
+REQ-005,ENG,TRACK_INSPECTION,30,TSEC02,2026-12-10 10:10:00,2026-12-10 10:15:00,2026-12-10 10:10:00,HIGH,Synthetic test request,TEST

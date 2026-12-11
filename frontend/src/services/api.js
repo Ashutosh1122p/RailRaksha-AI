@@ -7,6 +7,7 @@ export async function api(path, options) {
     try {
       const body = await res.json();
       if (typeof body.detail === "string") msg = body.detail;
+      else if (Array.isArray(body.detail)) msg = body.detail.map((d) => d.msg).join("; ");
     } catch {}
     throw new Error(msg);
   }

@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime,timedelta
 
 from sqlalchemy import select
 
@@ -8,6 +8,9 @@ from app.models.track import Track
 from app.models.train import Train
 from app.models.train_movement import TrainMovement
 from app.services.generic_import import run_import
+from app.models.maintenance_request import MaintenanceRequest
+from app.models.request_location import RequestLocation
+from app.models.request_time_window import RequestTimeWindow
 
 
 def _flag(value: str):
@@ -183,3 +186,95 @@ def import_train_movements(db, file_name, content, data_source_id):
     return run_import(db, file_name, content, data_source_id, "train_movements",
                       _prep_movements, _build_movement,
                       lambda r: f"{r.get('train_number', '')}:{r.get('sequence_no', '')}")
+# ---------- maintenance requests (request + location + time window) ----------
+PRIORITIES = ("HIGH", "NORMAL", "LOW")
+
+
+def _prep_requests(db):
+    return {
+        "taken": set(db.scalars(select(MaintenanceRequest.request_code))),
+        "sections": {s.section_code: s.id for s in db.scalars(select(RailwaySection))},
+    }
+
+
+def _build_request(r, ctx):
+    required = ["request_code", "department_code", "work_category", "required_duration_minutes",
+                "section_code", "earliest_start_at", "latest_start_at"]
+    missing = [c for c in required if not r.get(c)]
+    if missing:
+        return "Empty values in required columns: " + ", ".join(missing), None
+
+    code = r["request_code"]
+    if len(code) > 50:
+        return "request_code is longer than 50 characters.", None
+    if code in ctx["taken"]:
+        return f"Request code already exists: {code}", None
+    if len(r["department_code"]) > 20:
+        return "department_code is longer than 20 characters.", None
+    category = r["work_category"].upper()
+    if len(category) > 50:
+        return "work_category is longer than 50 characters.", None
+
+    try:
+        minutes = int(r["required_duration_minutes"])
+    except ValueError:
+        return f"required_duration_minutes is not a whole number: {r['required_duration_minutes']}", None
+    if minutes < 1 or minutes > 1440:
+        return "required_duration_minutes must be between 1 and 1440.", None
+
+    section_id = ctx["sections"].get(r["section_code"])
+    if not section_id:
+        return f"Unknown section_code: {r['section_code']}", None
+
+    earliest = _parse_dt(r["earliest_start_at"])
+    if earliest is None:
+        return "earliest_start_at must be local time like 2026-12-10 08:50:00 (no timezone).", None
+    latest = _parse_dt(r["latest_start_at"])
+    if latest is None:
+        return "latest_start_at must be local time like 2026-12-10 09:30:00 (no timezone).", None
+    if latest < earliest:
+        return "latest_start_at must not be before earliest_start_at.", None
+
+    preferred = None
+    if r.get("preferred_start_at"):
+        preferred = _parse_dt(r["preferred_start_at"])
+        if preferred is None:
+            return "preferred_start_at must be local time like 2026-12-10 08:50:00 (no timezone).", None
+        if not (earliest <= preferred <= latest):
+            return "preferred_start_at must lie between earliest_start_at and latest_start_at.", None
+
+    priority = r.get("priority", "").upper() or None
+    if priority and priority not in PRIORITIES:
+        return "priority must be HIGH, NORMAL or LOW.", None
+    reference = r.get("source_reference") or None
+    if reference and len(reference) > 150:
+        return "source_reference is longer than 150 characters.", None
+
+    ctx["taken"].add(code)
+    obj = MaintenanceRequest(
+        request_code=code, department_code=r["department_code"], work_category=category,
+        description=r.get("description") or None, priority_code=priority,
+        required_duration_minutes=minutes, source_reference=reference,
+    )
+    obj._extra = (
+        RequestLocation(section_id=section_id),
+        RequestTimeWindow(
+            earliest_start_at=earliest, latest_start_at=latest, preferred_start_at=preferred,
+            preferred_end_at=(preferred + timedelta(minutes=minutes)) if preferred else None,
+        ),
+    )
+    return None, obj
+
+
+def _after_request(db, obj):
+    location, window = obj._extra
+    location.request_id = obj.id
+    window.request_id = obj.id
+    db.add_all([location, window])
+    db.flush()
+
+
+def import_maintenance_requests(db, file_name, content, data_source_id):
+    return run_import(db, file_name, content, data_source_id, "maintenance_requests",
+                      _prep_requests, _build_request, lambda r: r.get("request_code"),
+                      after=_after_request)
