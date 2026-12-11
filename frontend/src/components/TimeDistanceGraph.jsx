@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { SEV, SevMark } from "./severity";
 
 const COLORS = { EXPRESS: "#0b2a6f", MAIL: "#0b2a6f", PASSENGER: "#138808", FREIGHT: "#b45309" };
 const W = 900, H = 400, L = 120, R = 24, T = 20, B = 44;
@@ -8,7 +9,7 @@ const hhmm = (n) => {
   return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 };
 
-export default function TimeDistanceGraph({ graph, conflicts, block, labels }) {
+export default function TimeDistanceGraph({ graph, conflicts, block, labels, selected = null, onSelect = () => {} }) {
   const g = useMemo(() => {
     if (!graph || graph.segments.length === 0) return null;
     const times = graph.segments.flatMap((s) => [ms(s.start), ms(s.end)]);
@@ -45,6 +46,9 @@ export default function TimeDistanceGraph({ graph, conflicts, block, labels }) {
     return { x: X(start), y: y0, w: Math.max(X(end) - X(start), 4), h: Math.abs(Y(s.y1) - Y(s.y0)) };
   };
 
+  // chuna hua dabba sabse upar banta hai taaki click hamesha usi par lage
+  const ordered = (conflicts || []).map((c, i) => ({ c, i })).sort((a, b) => (a.i === selected) - (b.i === selected));
+
   return (
     <div>
       <div className="overflow-x-auto">
@@ -62,10 +66,6 @@ export default function TimeDistanceGraph({ graph, conflicts, block, labels }) {
             </g>
           ))}
 
-          {(conflicts || []).map((c, i) => {
-            const r = rect(c.section_code, c.start, c.end);
-            return r && <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill="#dc2626" fillOpacity="0.25" stroke="#dc2626" />;
-          })}
           {block && (() => {
             const r = rect(block.section_code, block.start, block.end);
             return r && <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="#f28c28" fillOpacity="0.2" stroke="#f28c28" strokeWidth="2" strokeDasharray="6 4" />;
@@ -78,13 +78,34 @@ export default function TimeDistanceGraph({ graph, conflicts, block, labels }) {
           {Object.values(firsts).map((s) => (
             <text key={s.train_number} x={X(s.start) + 4} y={Y(s.y0) - 6} fontSize="11" fontWeight="600" fill="#0f172a">{s.train_number}</text>
           ))}
+
+          {ordered.map(({ c, i }) => {
+            const r = rect(c.section_code, c.start, c.end);
+            if (!r) return null;
+            const col = (SEV[c.severity] || SEV.MEDIUM).color;
+            const on = i === selected;
+            return (
+              <g key={i} role="button" tabIndex={0} style={{ cursor: "pointer" }}
+                aria-label={`${c.severity} ${c.kind} ${c.section_code}`}
+                onClick={() => onSelect(i)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(i); } }}>
+                <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={col} fillOpacity={on ? 0.4 : 0.22}
+                  stroke={col} strokeWidth={on ? 3.5 : 1.5} />
+                <g transform={`translate(${r.x + 13}, ${r.y + 13})`}><SevMark severity={c.severity} /></g>
+              </g>
+            );
+          })}
         </svg>
       </div>
-      <div className="flex flex-wrap gap-4 px-4 py-3 text-sm text-slate-600 border-t">
+      <div className="flex flex-wrap gap-x-4 gap-y-2 px-4 py-3 text-sm text-slate-600 border-t">
         <span><i className="inline-block w-4 h-1 mr-1 align-middle" style={{ background: COLORS.EXPRESS }} />{labels.express}</span>
         <span><i className="inline-block w-4 h-1 mr-1 align-middle" style={{ background: COLORS.PASSENGER }} />{labels.passenger}</span>
         <span><i className="inline-block w-4 h-1 mr-1 align-middle" style={{ background: COLORS.FREIGHT }} />{labels.freight}</span>
-        <span><i className="inline-block w-4 h-3 mr-1 align-middle border border-red-600 bg-red-200" />{labels.conflict}</span>
+        {["CRITICAL", "HIGH", "MEDIUM"].map((k) => (
+          <span key={k} className="inline-flex items-center gap-1">
+            <svg width="18" height="18" viewBox="-11 -11 22 22" aria-hidden="true"><SevMark severity={k} /></svg>{labels["sev" + k]}
+          </span>
+        ))}
         <span><i className="inline-block w-4 h-3 mr-1 align-middle border-2 border-dashed border-ir-saffron bg-orange-100" />{labels.block}</span>
       </div>
     </div>

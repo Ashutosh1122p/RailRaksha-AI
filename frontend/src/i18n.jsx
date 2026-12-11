@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import extra from "./i18n_extra";
+import help from "./i18n_help";
 export const LANGS = { en: "English", hi: "हिन्दी", bn: "বাংলা", ta: "தமிழ்" };
 
 const T = {
@@ -63,8 +64,8 @@ export function I18nProvider({ children }) {
     document.documentElement.lang = lang;
     try { localStorage.setItem("lang", lang); } catch {}
   }, [lang]);
-  const t = (k) => extra[lang]?.[k] ?? T[lang]?.[k] ?? extra.en[k] ?? T.en[k] ?? k;
-    return <Ctx.Provider value={{ t, lang, setLang }}>{children}</Ctx.Provider>;
+  const t = (k) => help[lang]?.[k] ?? extra[lang]?.[k] ?? T[lang]?.[k] ?? help.en[k] ?? extra.en[k] ?? T.en[k] ?? k;
+      return <Ctx.Provider value={{ t, lang, setLang }}>{children}</Ctx.Provider>;
 }
 
 export const useI18n = () => useContext(Ctx);
