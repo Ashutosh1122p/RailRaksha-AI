@@ -9,19 +9,24 @@ const stats = ["stationsLabel", "sectionsLabel", "blocksLabel", "conflictsLabel"
 export default function Dashboard() {
   const { t } = useI18n();
   const [ok, setOk] = useState(null);
-  const [stationCount, setStationCount] = useState(null);
-  const [sectionCount, setSectionCount] = useState(null);
+  const [counts, setCounts] = useState({ stations: null, sections: null, blocks: null, conflicts: null });
 
   useEffect(() => {
+    const set = (k) => (v) => setCounts((c) => ({ ...c, [k]: v }));
     api("/").then(() => setOk(true)).catch(() => setOk(false));
-    api("/api/stations/").then((r) => setStationCount(r.length)).catch(() => setStationCount(null));
-    api("/api/sections/").then((r) => setSectionCount(r.length)).catch(() => setSectionCount(null));
+    api("/api/stations/").then((r) => set("stations")(r.length)).catch(() => {});
+    api("/api/sections/").then((r) => set("sections")(r.length)).catch(() => {});
+    api("/api/approvals/blocks?limit=500")
+      .then((r) => set("blocks")(r.filter((b) => b.status === "APPROVED").length)).catch(() => {});
+    api("/api/timetable-versions")
+      .then((v) => (v.length
+        ? api(`/api/conflicts?version=${encodeURIComponent(v[0].version_code)}&buffer_minutes=0`).then((c) => set("conflicts")(c.length))
+        : set("conflicts")(0)))
+      .catch(() => {});
   }, []);
 
-  const value = (k) =>
-    k === "stationsLabel" && stationCount !== null ? stationCount
-    : k === "sectionsLabel" && sectionCount !== null ? sectionCount
-    : "—";
+  const key = { stationsLabel: "stations", sectionsLabel: "sections", blocksLabel: "blocks", conflictsLabel: "conflicts" };
+  const value = (k) => (counts[key[k]] === null ? "—" : counts[key[k]]);
 
   return (
     <div className="space-y-6">

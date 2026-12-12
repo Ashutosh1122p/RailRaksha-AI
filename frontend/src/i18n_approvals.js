@@ -12,7 +12,7 @@ const appr = {
     ap_commentOptional: "Comment (optional)", ap_commentRequired: "Reason for rejection (required)",
     ap_confirm: "Confirm", ap_cancel: "Cancel", ap_saving: "Saving...",
     ap_doneApproved: "Block approved and recorded.", ap_doneRejected: "Block rejected and recorded.",
-    ap_decidedBy: "Decided by", ap_none: "No blocks here. Run the optimizer first.",
+    ap_decidedBy: "Decided by", ap_none: "No blocks here. Run the optimizer first.",blocksLabel: "Approved blocks"
   },
   hi: {
     approvals: "अनुमोदन", ap_title: "ब्लॉक अनुमोदन",
@@ -27,7 +27,8 @@ const appr = {
     ap_commentOptional: "टिप्पणी (वैकल्पिक)", ap_commentRequired: "अस्वीकार करने का कारण (ज़रूरी)",
     ap_confirm: "पुष्टि करें", ap_cancel: "रद्द करें", ap_saving: "सेव हो रहा है...",
     ap_doneApproved: "ब्लॉक स्वीकृत और दर्ज हुआ।", ap_doneRejected: "ब्लॉक अस्वीकृत और दर्ज हुआ।",
-    ap_decidedBy: "फ़ैसला", ap_none: "यहाँ कोई ब्लॉक नहीं। पहले ऑप्टिमाइज़र चलाएँ।",
+    ap_decidedBy: "फ़ैसला", ap_none: "यहाँ कोई ब्लॉक नहीं। पहले ऑप्टिमाइज़र चलाएँ।",blocksLabel: "स्वीकृत ब्लॉक"
+    
   },
   bn: {
     approvals: "অনুমোদন", ap_title: "ব্লক অনুমোদন",
@@ -42,7 +43,7 @@ const appr = {
     ap_commentOptional: "মন্তব্য (ঐচ্ছিক)", ap_commentRequired: "প্রত্যাখ্যানের কারণ (আবশ্যক)",
     ap_confirm: "নিশ্চিত করুন", ap_cancel: "বাতিল", ap_saving: "সংরক্ষণ হচ্ছে...",
     ap_doneApproved: "ব্লক অনুমোদিত ও নথিভুক্ত হয়েছে।", ap_doneRejected: "ব্লক প্রত্যাখ্যাত ও নথিভুক্ত হয়েছে।",
-    ap_decidedBy: "সিদ্ধান্ত", ap_none: "এখানে কোনো ব্লক নেই। আগে অপ্টিমাইজার চালান।",
+    ap_decidedBy: "সিদ্ধান্ত", ap_none: "এখানে কোনো ব্লক নেই। আগে অপ্টিমাইজার চালান।",blocksLabel: "অনুমোদিত ব্লক"
   },
   ta: {
     approvals: "ஒப்புதல்கள்", ap_title: "பிளாக் ஒப்புதல்",
@@ -57,7 +58,7 @@ const appr = {
     ap_commentOptional: "கருத்து (விருப்பம்)", ap_commentRequired: "நிராகரிப்புக்கான காரணம் (கட்டாயம்)",
     ap_confirm: "உறுதிசெய்", ap_cancel: "ரத்து", ap_saving: "சேமிக்கப்படுகிறது...",
     ap_doneApproved: "பிளாக் ஒப்புக்கொள்ளப்பட்டு பதிவு செய்யப்பட்டது.", ap_doneRejected: "பிளாக் நிராகரிக்கப்பட்டு பதிவு செய்யப்பட்டது.",
-    ap_decidedBy: "முடிவு", ap_none: "இங்கே பிளாக்குகள் இல்லை. முதலில் ஆப்டிமைசரை இயக்குங்கள்.",
+    ap_decidedBy: "முடிவு", ap_none: "இங்கே பிளாக்குகள் இல்லை. முதலில் ஆப்டிமைசரை இயக்குங்கள்.",blocksLabel: "ஒப்புதல் பெற்ற பிளாக்குகள்"
   },
 };
 
