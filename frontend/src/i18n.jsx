@@ -4,6 +4,7 @@ import help from "./i18n_help";
 import plan from "./i18n_planner";
 import opt from "./i18n_optimizer"
 import appr from "./i18n_approvals"
+import hist from "./i18n_history"
 export const LANGS = { en: "English", hi: "हिन्दी", bn: "বাংলা", ta: "தமிழ்" };
 
 const T = {
@@ -67,7 +68,8 @@ export function I18nProvider({ children }) {
     document.documentElement.lang = lang;
     try { localStorage.setItem("lang", lang); } catch {}
   }, [lang]);
-  const t = (k) => appr[lang]?.[k] ?? opt[lang]?.[k] ?? plan[lang]?.[k] ?? help[lang]?.[k] ?? extra[lang]?.[k] ?? T[lang]?.[k] ?? appr.en[k] ?? opt.en[k] ?? plan.en[k] ?? help.en[k] ?? extra.en[k] ?? T.en[k] ?? k;          return <Ctx.Provider value={{ t, lang, setLang }}>{children}</Ctx.Provider>;
+  const t = (k) => hist[lang]?.[k] ?? appr[lang]?.[k] ?? opt[lang]?.[k] ?? plan[lang]?.[k] ?? help[lang]?.[k] ?? extra[lang]?.[k] ?? T[lang]?.[k] ?? hist.en[k] ?? appr.en[k] ?? opt.en[k] ?? plan.en[k] ?? help.en[k] ?? extra.en[k] ?? T.en[k] ?? k;
+             return <Ctx.Provider value={{ t, lang, setLang }}>{children}</Ctx.Provider>;
 }
 
 export const useI18n = () => useContext(Ctx);

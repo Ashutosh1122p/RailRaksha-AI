@@ -11,6 +11,7 @@ import Conflicts from "./pages/Conflicts";
 import Planner from "./pages/Planner"
 import Optimizer from "./pages/Optimizer"
 import Approvals from "./pages/Approvals"
+import History from "./pages/History"
 
 export default function App() {
   return (
@@ -29,6 +30,7 @@ export default function App() {
           </Route>
           <Route path="/optimizer" element={<Optimizer />} />
           <Route path="/approvals" element={<Approvals />} />
+          <Route path="/history" element={<History />} />
         </Routes>
       </BrowserRouter>
     </I18nProvider>
