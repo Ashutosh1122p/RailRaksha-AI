@@ -10,6 +10,7 @@ import Trains from "./pages/Trains";
 import Conflicts from "./pages/Conflicts";
 import Planner from "./pages/Planner"
 import Optimizer from "./pages/Optimizer"
+import Approvals from "./pages/Approvals"
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
             <Route path="/planner" element={<Planner />} />
           </Route>
           <Route path="/optimizer" element={<Optimizer />} />
+          <Route path="/approvals" element={<Approvals />} />
         </Routes>
       </BrowserRouter>
     </I18nProvider>

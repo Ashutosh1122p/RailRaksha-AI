@@ -2,7 +2,8 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useI18n, LANGS } from "../i18n";
 
-const links = [["/", "dashboard"], ["/stations", "stations"], ["/sections", "sections"], ["/trains", "trains"], ["/conflicts", "conflicts"], ["/planner", "planner"], ["/optimizer", "optimizer"], ["/import", "import"]];export default function Layout() {
+const links = [["/", "dashboard"], ["/stations", "stations"], ["/sections", "sections"], ["/trains", "trains"], ["/conflicts", "conflicts"], ["/planner", "planner"], ["/optimizer", "optimizer"], ["/approvals", "approvals"], ["/import", "import"]];
+export default function Layout() {
   const { t, lang, setLang } = useI18n();
   const { pathname } = useLocation();
   return (

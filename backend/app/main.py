@@ -13,6 +13,7 @@ from app.api.conflicts import router as conflicts_router
 from app.api.graph import router as graph_router
 from app.api.safety import router as safety_router
 from app.api.optimizer import router as optimizer_router
+from app.api.approvals import router as approvals_router
 
 app = FastAPI(
     title="RailRaksha AI",
@@ -37,6 +38,7 @@ app.include_router(conflicts_router)
 app.include_router(graph_router)
 app.include_router(safety_router)
 app.include_router(optimizer_router)
+app.include_router(approvals_router)
 @app.get("/")
 def home():
     return {
