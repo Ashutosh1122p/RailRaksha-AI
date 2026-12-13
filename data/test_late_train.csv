@@ -1,0 +1,2 @@
+timetable_version_code,train_number,section_code,sequence_no,planned_entry_at,planned_exit_at,track_code,direction
+TT-TEST-01,T0001,TSEC01,5,2026-12-10 09:00:00,2026-12-10 09:10:00,,UP

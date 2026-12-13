@@ -114,3 +114,48 @@ def test_priority_decides_when_only_one_fits():
     assert [p.request_code for b in res.blocks for p in b.parts] == ["REQ-X"]
     assert [u.request_code for u in res.unscheduled] == ["REQ-Y"]
     assert "on its own" in res.unscheduled[0].reason
+    GAPPED = [
+    req("G1", "TSEC01", "TRACK_INSPECTION", 20, (8, 50), (9, 30), (8, 50)),
+    req("G2", "TSEC01", "TRACK_REPAIR", 20, (8, 50), (9, 30), (9, 30)),
+]
+
+
+def test_optimizer_moves_a_job_to_enable_a_merge():
+    res = plan_optimized(GAPPED, MOVES, SECTIONS, RULES)
+    assert res.metrics["scheduled"] == 2
+    assert res.metrics["blocks"] == 1
+    assert res.metrics["mega_blocks"] == 1
+    assert res.metrics["total_shift_minutes"] == 20
+    b = res.blocks[0]
+    assert (b.start, b.end) == (dt(8, 50), dt(9, 30))
+    assert "moved 20 min in total" in b.explanation
+
+
+def test_bonus_too_small_to_justify_the_shift():
+    res = plan_optimized(GAPPED, MOVES, SECTIONS, RULES, merge_bonus_minutes=10)
+    assert res.metrics["blocks"] == 2
+    assert res.metrics["mega_blocks"] == 0
+    assert res.metrics["total_shift_minutes"] == 0
+
+
+def test_bonus_zero_means_no_merging_incentive():
+    res = plan_optimized(GAPPED, MOVES, SECTIONS, RULES, merge_bonus_minutes=0)
+    assert res.metrics["blocks"] == 2
+    assert res.metrics["total_shift_minutes"] == 0
+
+
+def test_bonus_never_merges_incompatible_work():
+    reqs = [
+        req("H1", "TSEC01", "TRACK_INSPECTION", 20, (8, 50), (9, 30), (8, 50)),
+        req("H2", "TSEC01", "OHE_MAINTENANCE", 20, (8, 50), (9, 30), (9, 30)),
+    ]
+    res = plan_optimized(reqs, MOVES, SECTIONS, RULES)
+    assert res.metrics["mega_blocks"] == 0
+    assert res.metrics["total_shift_minutes"] == 0
+
+
+def test_bonus_respects_max_block_length():
+    rules = SafetyRuleset(max_block_minutes=30)
+    res = plan_optimized(GAPPED, MOVES, SECTIONS, rules)
+    assert res.metrics["mega_blocks"] == 0
+    assert res.metrics["total_shift_minutes"] == 0

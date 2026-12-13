@@ -12,6 +12,12 @@ from app.models.railway_section import RailwaySection
 from app.models.safety_ruleset import SafetyRuleset as SafetyRulesetRow
 from app.models.safety_validation import SafetyValidationResult
 from app.schemas.approval import BlockRow
+from app.engines.conflicts import BlockIn
+from app.engines.safety import validate_block
+from app.models.timetable_version import TimetableVersion
+from app.schemas.safety import RulesetIn
+from app.services.conflict_service import load_inputs
+from app.services.optimizer_service import to_ruleset
 
 METHODS = ("GREEDY_BASELINE", "CP_SAT_OPTIMIZER")
 
@@ -26,6 +32,31 @@ def _max_concurrent(db: Session, validation) -> int:
         return max(1, int(json.loads(row.rules_content)["max_concurrent_blocks"]))
     except Exception:
         return 1  # stricter default if the stored ruleset cannot be read
+def _recheck_safety(db: Session, block, validation):
+    """Safety is run again at approval time, so a block is never approved on a stale result."""
+    try:
+        run = db.get(OptimizationRun, block.optimization_run_id)
+        version = db.get(TimetableVersion, run.timetable_version_id)
+        ruleset_row = db.get(SafetyRulesetRow, validation.safety_ruleset_id)
+        rules = to_ruleset(RulesetIn(**json.loads(ruleset_row.rules_content)))
+        movements, _ = load_inputs(db, version.version_code)
+        section = db.get(RailwaySection, block.section_id)
+        approved = db.execute(
+            select(ProposedBlock.block_code, ProposedBlock.planned_start_at,
+                   ProposedBlock.planned_end_at, RailwaySection.section_code)
+            .join(BlockApproval, BlockApproval.proposed_block_id == ProposedBlock.id)
+            .join(RailwaySection, ProposedBlock.section_id == RailwaySection.id)
+            .where(BlockApproval.decision == "APPROVED", ProposedBlock.id != block.id)
+        ).all()
+        others = [BlockIn(code, sec, s, e) for code, s, e, sec in approved]
+        result = validate_block(
+            BlockIn(block.block_code, section.section_code, block.planned_start_at, block.planned_end_at),
+            movements, others, rules)
+    except Exception:
+        return "The safety re-check could not run, so the block cannot be approved."
+    if result.approved:
+        return None
+    return "Safety re-check failed: " + " ".join(c.message for c in result.violations)    
 
 
 def decide_block(db: Session, block_code: str, decision: str, officer: str,
@@ -62,7 +93,10 @@ def decide_block(db: Session, block_code: str, decision: str, officer: str,
         )
         if not check.allowed:
             raise ApprovalConflict(check.reason)
-
+        if decision == "APPROVED":
+            recheck = _recheck_safety(db, block, validation)
+        if recheck is not None:
+                raise ApprovalConflict(recheck)
         old_status = block.status
         approval = BlockApproval(proposed_block_id=block.id, safety_validation_result_id=validation.id,
                                  officer_reference=officer, decision=decision, comments=comments)

@@ -17,7 +17,7 @@ DEFAULT_WEIGHT = 2
 # Test assumption: these work categories may be merged into one mega-block.
 COMPATIBLE_GROUPS = (frozenset({"TRACK_INSPECTION", "TRACK_REPAIR", "SIGNAL_MAINTENANCE"}),)
 BIG = 1_000_000  # one scheduled request outweighs any possible total shift
-
+DEFAULT_MERGE_BONUS = 30  # minutes of shifting that merging two compatible jobs is worth
 GREEDY = "GREEDY_BASELINE"
 CPSAT = "CP_SAT_OPTIMIZER"
 
@@ -184,10 +184,13 @@ def _explain(group, method, movements, rules, others, block):
         listing = ", ".join(f"{p.request.request_code} ({p.request.work_category}, "
                             f"{_hm(p.start)}-{_hm(p.end)})" for p in group)
         minutes = int((block.end - block.start).total_seconds() // 60)
-        return (f"Mega-block: merged {len(group)} requests on {block.section_code}: {listing}. "
+        moved = sum(_shift(p.request, p.start) for p in group)
+        text = (f"Mega-block: merged {len(group)} requests on {block.section_code}: {listing}. "
                 f"They run back-to-back, their work categories are compatible, the merged block is "
                 f"{minutes} min (limit {rules.max_block_minutes} min) and it passed every safety rule.")
-
+        if moved:
+            text += f" Start times were moved {moved} min in total from their preferred starts to make them back-to-back."
+        return text
     p = group[0]
     r = p.request
     base = f"{r.request_code} ({r.work_category}) placed {_hm(p.start)}-{_hm(p.end)} on {r.section_code}."
@@ -281,8 +284,8 @@ def plan_greedy(requests, movements, known_sections, rules, step=5):
 
     return _finish(GREEDY, "COMPLETE", [[p] for p in placements], len(requests), unscheduled, movements, rules)
 
-
-def plan_optimized(requests, movements, known_sections, rules, step=5, time_limit=10.0, merge=True):
+def plan_optimized(requests, movements, known_sections, rules, step=5, time_limit=10.0, merge=True,
+                   merge_bonus_minutes=DEFAULT_MERGE_BONUS):
     """CP-SAT: maximise weighted scheduled requests, then minimise minutes moved from the
     preferred start. Safety rules are hard constraints; blocks are merged afterwards."""
     if not requests:
@@ -340,7 +343,26 @@ def plan_optimized(requests, movements, known_sections, rules, step=5, time_limi
         terms.append(BIG * _weight(r) * present)
         terms.append(-dev)
         items.append((r, start, present, interval))
-
+    # Reward back-to-back compatible requests on one section: the merge step can then turn them
+    # into a mega-block. The reward is worth merge_bonus_minutes of shifting, never a whole request.
+    if merge and merge_bonus_minutes > 0:
+        for a in range(len(items)):
+            for b in range(len(items)):
+                if a == b:
+                    continue
+                ra, sa, pa, _ = items[a]
+                rb, sb, pb, _ = items[b]
+                if ra.section_code != rb.section_code:
+                    continue
+                if not _compatible(ra.work_category, rb.work_category):
+                    continue
+                if ra.duration_minutes + rb.duration_minutes > rules.max_block_minutes:
+                    continue
+                adj = model.NewBoolVar(f"adj{a}_{b}")
+                model.AddImplication(adj, pa)
+                model.AddImplication(adj, pb)
+                model.Add(sb == sa + ra.duration_minutes).OnlyEnforceIf(adj)
+                terms.append(merge_bonus_minutes * adj)
     placements = []
     status_name = "NO_FEASIBLE_REQUESTS"
     if items:
