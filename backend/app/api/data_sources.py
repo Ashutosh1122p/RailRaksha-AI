@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
+from app.core.security import planner_only
 from app.schemas.data_source import (
     DataSourceCreate,
     DataSourceResponse,
@@ -20,7 +21,8 @@ router = APIRouter(
 @router.post(
     "/",
     response_model=DataSourceResponse,
-    status_code=201
+    status_code=201,
+    dependencies=[Depends(planner_only)],
 )
 def create_data_source(
     source_data: DataSourceCreate,

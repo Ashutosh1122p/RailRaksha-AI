@@ -103,13 +103,19 @@ def validate_block(block: BlockIn, movements, existing_blocks, rules: SafetyRule
                                 f"{rules.min_gap_minutes} min of it."))
 
     # 5. Concurrent blocks (counted across all sections: shared maintenance resources)
-    overlapping = []
+    overlapping, same_section = [], []
     for other in existing_blocks:
         win = conflict_window(block.start, block.end, other.start, other.end, 0)
         if win and win[2]:
             overlapping.append(other.block_code)
+            if other.section_code == block.section_code:
+                same_section.append(other.block_code)
     total = len(overlapping) + 1
-    if total > rules.max_concurrent_blocks:
+    if same_section:
+        checks.append(RuleCheck("CONCURRENT_BLOCKS", False,
+                                f"Section {block.section_code} already has a block at this time "
+                                f"({', '.join(same_section)})."))
+    elif total > rules.max_concurrent_blocks:
         checks.append(RuleCheck("CONCURRENT_BLOCKS", False,
                                 f"{len(overlapping)} other block(s) already run at this time ({', '.join(overlapping)}); "
                                 f"at most {rules.max_concurrent_blocks} block(s) may run at once, including this one."))

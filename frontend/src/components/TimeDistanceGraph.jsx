@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { SEV, SevMark } from "./severity";
+import { SevMark } from "./severity";
+import { SEV } from "./severityData";
 
 const COLORS = { EXPRESS: "#0b2a6f", MAIL: "#0b2a6f", PASSENGER: "#138808", FREIGHT: "#b45309" };
 const W = 900, H = 400, L = 120, R = 24, T = 20, B = 44;

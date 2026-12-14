@@ -1,15 +1,11 @@
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
-
-OfficerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
-
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 class DecisionRequest(BaseModel):
     block_code: str = Field(min_length=1, max_length=50)
     decision: Literal["APPROVED", "REJECTED"]
-    officer_reference: OfficerName
     comments: str | None = Field(default=None, max_length=1000)
 
     @field_validator("comments")

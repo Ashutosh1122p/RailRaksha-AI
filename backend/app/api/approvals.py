@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
+from app.core.security import officer_only
 from app.database.connection import get_db
+from app.models.user import User
 from app.schemas.approval import BlockRow, DecisionRequest, DecisionResponse
 from app.services.approval_service import ApprovalConflict, decide_block, list_block_rows
 
@@ -15,11 +17,12 @@ def blocks(status: str | None = None, limit: int = Query(100, ge=1, le=500),
 
 
 @router.post("/decide", response_model=DecisionResponse, status_code=201)
-def decide(body: DecisionRequest, request: Request, db: Session = Depends(get_db)):
+def decide(body: DecisionRequest, request: Request, db: Session = Depends(get_db),
+           user: User = Depends(officer_only)):
     ip = request.client.host if request.client else None
     try:
         approval, status = decide_block(db, body.block_code, body.decision,
-                                        body.officer_reference, body.comments, ip)
+                                        user.username, body.comments, ip)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except ApprovalConflict as exc:

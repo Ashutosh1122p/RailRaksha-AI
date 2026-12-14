@@ -114,7 +114,9 @@ def test_priority_decides_when_only_one_fits():
     assert [p.request_code for b in res.blocks for p in b.parts] == ["REQ-X"]
     assert [u.request_code for u in res.unscheduled] == ["REQ-Y"]
     assert "on its own" in res.unscheduled[0].reason
-    GAPPED = [
+
+
+GAPPED = [
     req("G1", "TSEC01", "TRACK_INSPECTION", 20, (8, 50), (9, 30), (8, 50)),
     req("G2", "TSEC01", "TRACK_REPAIR", 20, (8, 50), (9, 30), (9, 30)),
 ]
@@ -159,3 +161,30 @@ def test_bonus_respects_max_block_length():
     res = plan_optimized(GAPPED, MOVES, SECTIONS, rules)
     assert res.metrics["mega_blocks"] == 0
     assert res.metrics["total_shift_minutes"] == 0
+
+@pytest.mark.parametrize("planner", [plan_greedy, plan_optimized])
+@pytest.mark.parametrize("limit", [1, 3])
+def test_approved_block_is_never_overlapped(planner, limit):
+    approved = BlockIn("OLD", "TSEC01", dt(8, 50), dt(9, 10))
+    r = req("R", "TSEC01", "TRACK_REPAIR", 20, (8, 50), (9, 30), (8, 50))
+    res = planner([r], MOVES, SECTIONS, SafetyRuleset(max_concurrent_blocks=limit), fixed=[approved])
+    assert res.metrics["scheduled"] == 1
+    assert res.blocks[0].start == dt(9, 10)
+
+
+@pytest.mark.parametrize("planner", [plan_greedy, plan_optimized])
+def test_approved_block_uses_up_concurrency(planner):
+    approved = BlockIn("OLD", "TSEC04", dt(8, 50), dt(9, 50))
+    r = req("R", "TSEC01", "TRACK_REPAIR", 20, (8, 50), (9, 10))
+    res = planner([r], MOVES, SECTIONS, RULES, fixed=[approved])
+    assert res.blocks == ()
+    assert "CONCURRENT_BLOCKS" in res.unscheduled[0].reason
+
+
+def test_overlapping_approved_blocks_do_not_break_the_solver():
+    """Looser limit par approve hue blocks, baad mein sakht limit se run."""
+    approved = [BlockIn("A", "TSEC02", dt(8, 50), dt(9, 0)), BlockIn("B", "TSEC03", dt(8, 50), dt(9, 0))]
+    r = req("R", "TSEC01", "TRACK_REPAIR", 20, (8, 50), (9, 30))
+    res = plan_optimized([r], MOVES, SECTIONS, RULES, fixed=approved)
+    assert res.metrics["scheduled"] == 1
+    assert res.blocks[0].start == dt(9, 0)

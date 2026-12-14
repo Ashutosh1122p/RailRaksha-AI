@@ -14,10 +14,13 @@ constraint-based optimizer. MVP, built and tested on synthetic data.
 - Optimizer (OR-Tools CP-SAT) compared against a greedy baseline, with mega-block merging.
   Every run, block and safety check is stored in the database
 - 4-language UI (English, Hindi, Bengali, Tamil)
-- Docker Compose setup and a CI workflow (33 backend tests and a frontend build on every push)
+- Login with three roles: planner (import, optimizer), officer (approve / reject) and admin (both)
+- The optimizer keeps approved blocks fixed and does not plan their requests again
+- Officer approval flow (approve / reject with safety re-check) and an audit history
+- Docker Compose setup and a CI workflow (backend tests and a frontend build on every push)
 
 ## Not built yet
-Officer approval flow, user login, delay prediction, real data integration,
+User management screen, HTTPS setup, delay prediction, real data integration,
 multi-corridor networks.
 
 ## Data
@@ -42,8 +45,14 @@ cp .env.example .env        # Windows: Copy-Item .env.example .env
 docker compose up --build
 docker compose exec backend python -m scripts.seed_test_data
 docker compose exec backend python -m scripts.load_test_corridor
+docker compose exec backend python -m scripts.create_user admin ADMIN
 ```
-Open http://localhost:5173 (API on http://localhost:8000).
+Open http://localhost:5173 (API on http://localhost:8000) and sign in.
+
+## Users
+There is no self sign-up. Create users (or reset a password) with
+`python -m scripts.create_user <username> <ADMIN|PLANNER|OFFICER>`. Sessions last 8 hours.
+Five wrong passwords lock an account for 15 minutes. Use HTTPS before putting this on a network.
 
 ## Run locally
 ```
@@ -52,6 +61,7 @@ python -m pip install -r requirements.txt
 python -m alembic upgrade head
 python -m scripts.seed_test_data
 python -m scripts.load_test_corridor
+python -m scripts.create_user admin ADMIN
 python -m uvicorn app.main:app --reload
 
 cd frontend

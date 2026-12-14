@@ -4,6 +4,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException, Form
 from app.services.dataset_schemas import DATASET_SCHEMAS
 from app.services.station_import_service import import_stations
 from app.database.connection import get_db
+from app.core.security import planner_only
 from app.schemas.import_schema import (
     ImportBatchResponse,
     ImportRecordResponse,
@@ -35,7 +36,8 @@ router = APIRouter(
 
 @router.post(
     "/preview",
-    response_model=CSVPreviewResponse
+    response_model=CSVPreviewResponse,
+    dependencies=[Depends(planner_only)],
 )
 async def preview_csv(
     file: UploadFile = File(...),
@@ -126,7 +128,8 @@ IMPORTERS = {
 @router.post(
     "/confirm",
     response_model=ImportBatchResponse,
-    status_code=201
+    status_code=201,
+    dependencies=[Depends(planner_only)],
 )
 async def confirm_import(
     file: UploadFile = File(...),

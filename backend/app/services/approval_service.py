@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from app.engines.approval import check_decision
 from app.models.audit_log import AuditLog
 from app.models.block_approval import BlockApproval
+from app.models.block_request_link import BlockRequestLink
+from app.models.maintenance_request import MaintenanceRequest
 from app.models.optimization_run import OptimizationRun
 from app.models.proposed_block import ProposedBlock
 from app.models.railway_section import RailwaySection
@@ -59,9 +61,24 @@ def _recheck_safety(db: Session, block, validation):
     return "Safety re-check failed: " + " ".join(c.message for c in result.violations)    
 
 
+def _already_scheduled(db: Session, block):
+    mine = select(BlockRequestLink.maintenance_request_id).where(BlockRequestLink.proposed_block_id == block.id)
+    return db.scalars(
+        select(MaintenanceRequest.request_code)
+        .join(BlockRequestLink, BlockRequestLink.maintenance_request_id == MaintenanceRequest.id)
+        .join(ProposedBlock, BlockRequestLink.proposed_block_id == ProposedBlock.id)
+        .where(ProposedBlock.status == "APPROVED", ProposedBlock.id != block.id,
+               MaintenanceRequest.id.in_(mine))
+        .order_by(MaintenanceRequest.request_code)
+    ).all()
+
+
 def decide_block(db: Session, block_code: str, decision: str, officer: str,
                  comments: str | None, ip: str | None):
     try:
+        # Ek waqt mein ek hi decision: naya transaction, phir sections par lock.
+        db.commit()
+        db.execute(select(RailwaySection.id).with_for_update()).all()
         block = db.scalar(select(ProposedBlock)
                           .where(ProposedBlock.block_code == block_code).with_for_update())
         if not block:
@@ -94,8 +111,11 @@ def decide_block(db: Session, block_code: str, decision: str, officer: str,
         if not check.allowed:
             raise ApprovalConflict(check.reason)
         if decision == "APPROVED":
+            twice = _already_scheduled(db, block)
+            if twice:
+                raise ApprovalConflict("Already in another approved block: " + ", ".join(twice) + ".")
             recheck = _recheck_safety(db, block, validation)
-        if recheck is not None:
+            if recheck is not None:
                 raise ApprovalConflict(recheck)
         old_status = block.status
         approval = BlockApproval(proposed_block_id=block.id, safety_validation_result_id=validation.id,

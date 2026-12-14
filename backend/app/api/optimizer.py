@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.security import planner_only
 from app.database.connection import get_db
+from app.models.user import User
 from app.schemas.optimizer import (
-    BlockOut, OptimizeRequest, OptimizeResponse, PartOut, PlanOut, RequestOut, UnscheduledOut,
+    ApprovedOut, BlockOut, OptimizeRequest, OptimizeResponse, PartOut, PlanOut, RequestOut, UnscheduledOut,
 )
 from app.schemas.safety import RuleCheckResponse
 from app.services.optimizer_service import load_requests, run_both
@@ -35,11 +37,15 @@ def list_requests(db: Session = Depends(get_db)):
 
 
 @router.post("/run", response_model=OptimizeResponse)
-def run(body: OptimizeRequest, db: Session = Depends(get_db)):
+def run(body: OptimizeRequest, db: Session = Depends(get_db), user: User = Depends(planner_only)):
     try:
-        base_code, baseline, opt_code, optimized = run_both(db, body.version_code, body.ruleset)
+        base_code, baseline, opt_code, optimized, approved = run_both(
+            db, body.version_code, body.ruleset, user.username)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except ImportError:
         raise HTTPException(status_code=503, detail="OR-Tools is not installed. Run: python -m pip install ortools")
-    return OptimizeResponse(baseline=_plan_out(base_code, baseline), optimized=_plan_out(opt_code, optimized))
+    return OptimizeResponse(
+        approved=[ApprovedOut(block_code=b.block_code, section_code=b.section_code, start=b.start, end=b.end)
+                  for b in approved],
+        baseline=_plan_out(base_code, baseline), optimized=_plan_out(opt_code, optimized))

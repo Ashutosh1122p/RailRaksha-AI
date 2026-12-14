@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "../i18n";
-import { SEV_NAME_KEY, SevMark } from "./severity";
+import { SevMark } from "./severity";
 
 const SCALE = 100; // strip ka total, minutes mein
 const RUN = 20; // har train ka section mein rehne ka time

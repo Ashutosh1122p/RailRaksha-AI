@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { api } from "../services/api";
 import { useI18n } from "../i18n";
+import { useAuth } from "../auth";
 import BlockTimeline from "../components/BlockTimeline";
 
 const hm = (s) => s.slice(11, 16);
@@ -10,6 +11,8 @@ const METRICS = ["scheduled", "unscheduled", "blocks", "mega_blocks", "total_blo
 
 export default function Optimizer() {
   const { t } = useI18n();
+  const { can } = useAuth();
+  const planner = can("PLANNER");
   const [versions, setVersions] = useState([]);
   const [version, setVersion] = useState("");
   const [requests, setRequests] = useState(null);
@@ -29,7 +32,6 @@ export default function Optimizer() {
 
   useEffect(() => {
     if (!version) return;
-    setData(null);
     api(`/api/graph?version=${encodeURIComponent(version)}`).then(setGraph).catch(() => setGraph(null));
   }, [version]);
 
@@ -59,7 +61,7 @@ export default function Optimizer() {
       <div className="bg-white rounded-xl shadow-sm p-4 flex flex-wrap gap-4 items-end">
         <label className="text-sm">
           <div className="mb-1 text-slate-600">{t("version")}</div>
-          <select value={version} onChange={(e) => setVersion(e.target.value)} className={input}>
+          <select value={version} onChange={(e) => { setVersion(e.target.value); setData(null); setError(""); }} className={input}>
             {versions.map((v) => <option key={v.id} value={v.version_code}>{v.version_code} ({v.status})</option>)}
           </select>
         </label>
@@ -69,11 +71,13 @@ export default function Optimizer() {
             onChange={(e) => setGap(e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 3))}
             className={input + " w-28"} />
         </label>
-        <button onClick={run} disabled={busy || !version || !requests || requests.length === 0}
+        <button onClick={run} disabled={!planner || busy || !version || !requests || requests.length === 0}
           className="px-5 py-2 rounded bg-ir-blue text-white font-semibold disabled:opacity-40">
           {busy ? t("running") : t("runOptimizer")}
         </button>
       </div>
+      {!planner && <p className="text-sm text-amber-700">{t("au_plannerOnly")}</p>}
+      <p className="text-xs text-slate-500">{t("au_approvedKept")}</p>
       {error && <p className="text-red-600 text-sm">{error}</p>}
 
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
@@ -137,7 +141,7 @@ export default function Optimizer() {
 
           <div className="bg-white rounded-xl shadow-sm overflow-hidden">
             <div className="px-4 py-3 border-b font-semibold text-ir-blue">{t("timelineTitle")}</div>
-            <BlockTimeline graph={graph} blocks={plan.blocks} />
+            <BlockTimeline graph={graph} blocks={[...data.approved.map((b) => ({ ...b, kind: "APPROVED" })), ...plan.blocks]} />
             <div className="px-4 py-2 text-xs text-slate-500 border-t">{t("timelineNote")}</div>
           </div>
 

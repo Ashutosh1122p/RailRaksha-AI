@@ -50,7 +50,7 @@ export default function BlockTimeline({ graph, blocks }) {
                 </rect>
               ))}
               {blocks.filter((b) => b.section_code === sec.section_code).map((b, j) => {
-                const col = b.kind === "MEGA" ? "#7c3aed" : "#f28c28";
+                const col = b.kind === "APPROVED" ? "#138808" : b.kind === "MEGA" ? "#7c3aed" : "#f28c28";
                 return (
                   <rect key={"b" + j} x={X(b.start)} y={y + 22} width={Math.max(X(b.end) - X(b.start), 3)} height="14" rx="2"
                     fill={col} fillOpacity="0.85">

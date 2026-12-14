@@ -1,17 +1,19 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useI18n, LANGS } from "../i18n";
+import { useAuth } from "../auth";
 import DataBanner from "./DataBanner"
 
 const links = [["/", "dashboard"], ["/stations", "stations"], ["/sections", "sections"], ["/trains", "trains"], ["/conflicts", "conflicts"], ["/planner", "planner"], ["/optimizer", "optimizer"], ["/approvals", "approvals"], ["/history", "historyNav"], ["/import", "import"]];
 export default function Layout() {
   const { t, lang, setLang } = useI18n();
   const { pathname } = useLocation();
+  const { user, logout } = useAuth();
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800">
       <div className="h-1.5 flex"><i className="flex-1 bg-ir-saffron" /><i className="flex-1 bg-white" /><i className="flex-1 bg-ir-green" /></div>
+      <DataBanner />
       <header className="bg-ir-blue text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-        <DataBanner />
         <div>
           <div className="text-xl font-bold">RailRaksha AI</div>
           <div className="text-xs text-blue-200">{t("tagline")}</div>
@@ -23,6 +25,10 @@ export default function Layout() {
               {v}
             </button>
           ))}
+        </div>
+        <div className="flex items-center gap-3 text-sm">
+          <span>{user.username} <span className="text-blue-200">({t("au_role_" + user.role)})</span></span>
+          <button onClick={logout} className="px-3 py-1 rounded-full border border-white/40 hover:bg-white/10">{t("au_signOut")}</button>
         </div>
       </header>
       <div className="md:flex">

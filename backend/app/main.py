@@ -15,6 +15,8 @@ from app.api.safety import router as safety_router
 from app.api.optimizer import router as optimizer_router
 from app.api.approvals import router as approvals_router
 from app.api.history import router as history_router
+from app.api.auth import router as auth_router
+from app.core.security import current_user
 app = FastAPI(
     title="RailRaksha AI",
     description="Intelligent Railway Block and Mega-Block Planner",
@@ -29,17 +31,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(data_sources_router)
-app.include_router(imports_router)
-app.include_router(stations_router)
-app.include_router(sections_router)
-app.include_router(trains_router)
-app.include_router(conflicts_router)
-app.include_router(graph_router)
-app.include_router(safety_router)
-app.include_router(optimizer_router)
-app.include_router(approvals_router)
-app.include_router(history_router)
+app.include_router(auth_router)
+# login ke bina koi /api endpoint nahi (auth chhod kar)
+for r in (data_sources_router, imports_router, stations_router, sections_router, trains_router,
+          conflicts_router, graph_router, safety_router, optimizer_router, approvals_router, history_router):
+    app.include_router(r, dependencies=[Depends(current_user)])
 @app.get("/")
 def home():
     return {

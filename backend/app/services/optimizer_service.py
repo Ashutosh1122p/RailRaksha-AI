@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.engines.optimizer import RequestIn, plan_greedy, plan_optimized
+from app.engines.conflicts import BlockIn
 from app.engines.safety import PeakWindow, SafetyRuleset
 from app.models.audit_log import AuditLog
 from app.models.block_conflict import BlockConflict
@@ -40,8 +41,23 @@ def to_ruleset(r: RulesetIn) -> SafetyRuleset:
     )
 
 
+def load_approved(db: Session):
+    rows = db.execute(
+        select(ProposedBlock.block_code, RailwaySection.section_code,
+               ProposedBlock.planned_start_at, ProposedBlock.planned_end_at)
+        .join(RailwaySection, ProposedBlock.section_id == RailwaySection.id)
+        .where(ProposedBlock.status == "APPROVED")
+        .order_by(ProposedBlock.planned_start_at, ProposedBlock.id)
+    ).all()
+    return [BlockIn(*row) for row in rows]
+
+
 def load_requests(db: Session):
-    """Returns (requests, division_id of the first request's section)."""
+    """Requests not yet in an approved block, and the first one's division_id."""
+    done = set(db.scalars(
+        select(BlockRequestLink.maintenance_request_id)
+        .join(ProposedBlock, BlockRequestLink.proposed_block_id == ProposedBlock.id)
+        .where(ProposedBlock.status == "APPROVED")))
     rows = db.execute(
         select(MaintenanceRequest, RailwaySection, RequestTimeWindow)
         .join(RequestLocation, RequestLocation.request_id == MaintenanceRequest.id)
@@ -51,7 +67,7 @@ def load_requests(db: Session):
     ).all()
     seen, out, division_id = set(), [], None
     for req, sec, win in rows:
-        if req.id in seen:
+        if req.id in seen or req.id in done:
             continue
         seen.add(req.id)
         division_id = division_id or sec.division_id
@@ -75,7 +91,7 @@ def _ruleset_row(db, rules_in, division_id):
     return row
 
 
-def _save_plan(db, plan, run_code, version, division_id, ruleset, sections, req_ids, started):
+def _save_plan(db, plan, run_code, version, division_id, ruleset, sections, req_ids, started, actor):
     run = OptimizationRun(
         run_code=run_code, timetable_version_id=version.id, division_id=division_id, status="COMPLETED",
         objective_description=(f"{plan.method}: schedule as many requests as possible (weighted by priority), "
@@ -107,26 +123,27 @@ def _save_plan(db, plan, run_code, version, division_id, ruleset, sections, req_
                              conflict_type="UNSCHEDULED_REQUEST", severity="HIGH",
                              description=f"{u.request_code}: {u.reason}"))
 
-    db.add(AuditLog(actor_reference="api", action="OPTIMIZATION_RUN", entity_type="optimization_run",
+    db.add(AuditLog(actor_reference=actor, action="OPTIMIZATION_RUN", entity_type="optimization_run",
                     entity_id=run_code, new_value=json.dumps(plan.metrics),
                     description=f"{plan.method} on timetable {version.version_code}; status {plan.status}"))
     return run
 
 
-def run_both(db: Session, version_code: str, rules_in: RulesetIn):
+def run_both(db: Session, version_code: str, rules_in: RulesetIn, actor: str):
     version = db.scalar(select(TimetableVersion).where(TimetableVersion.version_code == version_code))
     if not version:
         raise LookupError("Timetable version not found.")
     movements, section_map = load_inputs(db, version_code)
     requests, division_id = load_requests(db)
     if not requests:
-        raise LookupError("No maintenance requests with a section and time window found. "
-                          "Import a maintenance_requests CSV first.")
+        raise LookupError("No pending maintenance requests. Either every request is already in an "
+                          "approved block, or no maintenance_requests CSV has been imported.")
 
     rules = to_ruleset(rules_in)
     known = set(section_map)
-    baseline = plan_greedy(requests, movements, known, rules)
-    optimized = plan_optimized(requests, movements, known, rules)
+    approved = load_approved(db)
+    baseline = plan_greedy(requests, movements, known, rules, fixed=approved)
+    optimized = plan_optimized(requests, movements, known, rules, fixed=approved)
 
     try:
         started = datetime.utcnow()
@@ -134,10 +151,10 @@ def run_both(db: Session, version_code: str, rules_in: RulesetIn):
         ruleset = _ruleset_row(db, rules_in, division_id)
         sections = {s.section_code: s.id for s in db.scalars(select(RailwaySection))}
         req_ids = {m.request_code: m.id for m in db.scalars(select(MaintenanceRequest))}
-        base_run = _save_plan(db, baseline, f"RUN-{stamp}-BASE", version, division_id, ruleset, sections, req_ids, started)
-        opt_run = _save_plan(db, optimized, f"RUN-{stamp}-OPT", version, division_id, ruleset, sections, req_ids, started)
+        base_run = _save_plan(db, baseline, f"RUN-{stamp}-BASE", version, division_id, ruleset, sections, req_ids, started, actor)
+        opt_run = _save_plan(db, optimized, f"RUN-{stamp}-OPT", version, division_id, ruleset, sections, req_ids, started, actor)
         db.commit()
     except Exception:
         db.rollback()
         raise
-    return base_run.run_code, baseline, opt_run.run_code, optimized
+    return base_run.run_code, baseline, opt_run.run_code, optimized, approved

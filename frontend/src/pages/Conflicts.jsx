@@ -4,7 +4,8 @@ import { api } from "../services/api";
 import { useI18n } from "../i18n";
 import TimeDistanceGraph from "../components/TimeDistanceGraph";
 import GapExplainer from "../components/GapExplainer";
-import { SEV, SEV_NAME_KEY, SevMark } from "../components/severity";
+import { SevMark } from "../components/severity";
+import { SEV, SEV_NAME_KEY } from "../components/severityData";
 
 const hhmm = (s) => s.slice(11, 16);
 const full = (s) => (s.length === 16 ? s + ":00" : s);
@@ -92,7 +93,6 @@ export default function Conflicts() {
 
   useEffect(() => {
     if (!version) return;
-    setError(""); setBlockResult(null); setBlockShown(null);
     api(`/api/graph?version=${encodeURIComponent(version)}`)
       .then((g) => {
         setGraph(g);
@@ -106,10 +106,11 @@ export default function Conflicts() {
 
   useEffect(() => {
     if (!version) return;
-    setConflicts(null); setSelected(null);
+    let cancelled = false; // purana response naye ko overwrite na kare
     api(`/api/conflicts?version=${encodeURIComponent(version)}&buffer_minutes=${buffer}`)
-      .then(setConflicts)
-      .catch((e) => { setError(e.message); setConflicts([]); });
+      .then((c) => { if (!cancelled) setConflicts(c); })
+      .catch((e) => { if (!cancelled) { setError(e.message); setConflicts([]); } });
+    return () => { cancelled = true; };
   }, [version, buffer]);
 
   async function checkBlock() {
@@ -147,7 +148,10 @@ export default function Conflicts() {
       <div className="flex flex-wrap gap-4 items-end">
         <label className="text-sm">
           <div className="mb-1 text-slate-600">{t("version")}</div>
-          <select value={version} onChange={(e) => setVersion(e.target.value)} className={input}>
+          <select value={version} onChange={(e) => {
+            setVersion(e.target.value); setError(""); setConflicts(null); setSelected(null);
+            setBlockResult(null); setBlockShown(null);
+          }} className={input}>
             {(versions || []).map((v) => <option key={v.id} value={v.version_code}>{v.version_code} ({v.status})</option>)}
           </select>
         </label>
@@ -157,7 +161,8 @@ export default function Conflicts() {
             onChange={(e) => {
               const v = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 3);
               setBufferText(v);
-              setBuffer(Math.min(120, Number(v) || 0));
+              const next = Math.min(120, Number(v) || 0);
+              if (next !== buffer) { setBuffer(next); setConflicts(null); setSelected(null); }
             }} className={input + " w-28"} />
         </label>
       </div>

@@ -13,17 +13,22 @@ export default function History() {
   const { t } = useI18n();
   const [tab, setTab] = useState("activity");
   const [action, setAction] = useState("ALL");
-  const [rows, setRows] = useState(null);
-  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState({ path: "", rows: null, error: "" });
+  const path =
+    tab === "activity" ? "/api/history/audit?limit=200" + (action !== "ALL" ? `&action=${action}` : "")
+    : tab === "runs" ? "/api/history/runs?limit=50"
+    : "/api/imports/batches";
+  const current = loaded.path === path;
+  const rows = current ? loaded.rows : null;
+  const error = current ? loaded.error : "";
 
   useEffect(() => {
-    setRows(null); setError("");
-    const path =
-      tab === "activity" ? "/api/history/audit?limit=200" + (action !== "ALL" ? `&action=${action}` : "")
-      : tab === "runs" ? "/api/history/runs?limit=50"
-      : "/api/imports/batches";
-    api(path).then(setRows).catch((e) => { setError(e.message); setRows([]); });
-  }, [tab, action]);
+    let cancelled = false;
+    api(path)
+      .then((r) => { if (!cancelled) setLoaded({ path, rows: r, error: "" }); })
+      .catch((e) => { if (!cancelled) setLoaded({ path, rows: [], error: e.message }); });
+    return () => { cancelled = true; };
+  }, [path]);
 
   return (
     <div className="space-y-5 max-w-5xl">

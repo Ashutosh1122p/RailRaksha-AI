@@ -54,6 +54,14 @@ class PlanOut(BaseModel):
     unscheduled: list[UnscheduledOut]
 
 
+class ApprovedOut(BaseModel):
+    block_code: str
+    section_code: str
+    start: datetime
+    end: datetime
+
+
 class OptimizeResponse(BaseModel):
+    approved: list[ApprovedOut]
     baseline: PlanOut
     optimized: PlanOut

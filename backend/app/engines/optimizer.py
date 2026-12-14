@@ -132,14 +132,14 @@ def _fail_text(fails, r, lo, hi):
             f"{_hm(r.latest_start)}; every one failed: {top}.")
 
 
-def _diagnose(r, movements, rules, origin, step):
-    """Why could this request not be scheduled? Tested on its own, with no other blocks."""
+def _diagnose(r, movements, rules, origin, step, fixed=()):
+    """Why could this request not be scheduled? Tested with only the already approved blocks."""
     lo, hi = _grid(r, origin, step)
     fails = Counter()
     for k in range(lo, hi + 1):
         start = origin + timedelta(minutes=k * step)
         block = BlockIn(r.request_code, r.section_code, start, start + timedelta(minutes=r.duration_minutes))
-        res = validate_block(block, movements, [], rules)
+        res = validate_block(block, movements, fixed, rules)
         if res.approved:
             return "It fits on its own, but no start time is left once the other requests are placed."
         fails.update(c.rule for c in res.violations)
@@ -150,7 +150,7 @@ def _compatible(a, b):
     return a == b or any(a in g and b in g for g in COMPATIBLE_GROUPS)
 
 
-def _merge(placements, movements, rules):
+def _merge(placements, movements, rules, fixed=()):
     """Merge only back-to-back blocks on one section with compatible work, and only if the
     merged block passes every safety rule."""
     by_section = {}
@@ -167,7 +167,7 @@ def _merge(placements, movements, rules):
             if ok:
                 merged = BlockIn("MERGED", section, current[0].start, p.end)
                 members = {id(q) for q in current} | {id(p)}
-                others = [BlockIn(q.request.request_code, q.request.section_code, q.start, q.end)
+                others = list(fixed) + [BlockIn(q.request.request_code, q.request.section_code, q.start, q.end)
                           for q in placements if id(q) not in members]
                 ok = validate_block(merged, movements, others, rules).approved
             if ok:
@@ -211,11 +211,11 @@ def _explain(group, method, movements, rules, others, block):
             f"starting at the preferred time would break: {failed}.")
 
 
-def _finish(method, status, groups, total, unscheduled, movements, rules):
+def _finish(method, status, groups, total, unscheduled, movements, rules, fixed=()):
     unscheduled = list(unscheduled)
 
     # Final safety gate: every block (merged or not) is validated against the blocks accepted so far.
-    gate, accepted = [], []
+    gate, accepted = list(fixed), []
     for g in sorted(groups, key=lambda g: (g[0].start, g[0].request.request_code)):
         block = BlockIn("+".join(p.request.request_code for p in g),
                         g[0].request.section_code, g[0].start, g[-1].end)
@@ -254,12 +254,22 @@ def _finish(method, status, groups, total, unscheduled, movements, rules):
                       tuple(sorted(unscheduled, key=lambda u: u.request_code)), metrics)
 
 
-def plan_greedy(requests, movements, known_sections, rules, step=5):
+def _fixed_load(fixed, rel, capacity):
+    """(start, length, demand) pieces for approved blocks. Demand is capped at capacity so that
+    blocks approved earlier under a looser limit cannot make the whole model infeasible."""
+    edges = sorted({rel(t) for b in fixed for t in (b.start, b.end)})
+    for a, b in zip(edges, edges[1:]):
+        load = sum(1 for f in fixed if rel(f.start) < b and a < rel(f.end))
+        if load:
+            yield a, b - a, min(load, capacity)
+
+
+def plan_greedy(requests, movements, known_sections, rules, step=5, fixed=()):
     """Baseline: requests in order of earliest start; each gets the first safe start."""
     if not requests:
-        return _finish(GREEDY, "COMPLETE", [], 0, [], movements, rules)
+        return _finish(GREEDY, "COMPLETE", [], 0, [], movements, rules, fixed)
     origin = _origin(requests, step)
-    placed, placements, unscheduled = [], [], []
+    placed, placements, unscheduled = list(fixed), [], []
 
     for r in sorted(requests, key=lambda r: (r.earliest_start, r.request_code)):
         problem = _precheck(r, known_sections, rules, origin, step)
@@ -282,14 +292,14 @@ def plan_greedy(requests, movements, known_sections, rules, step=5):
         else:
             unscheduled.append(Unscheduled(r.request_code, _fail_text(fails, r, lo, hi)))
 
-    return _finish(GREEDY, "COMPLETE", [[p] for p in placements], len(requests), unscheduled, movements, rules)
+    return _finish(GREEDY, "COMPLETE", [[p] for p in placements], len(requests), unscheduled, movements, rules, fixed)
 
 def plan_optimized(requests, movements, known_sections, rules, step=5, time_limit=10.0, merge=True,
-                   merge_bonus_minutes=DEFAULT_MERGE_BONUS):
+                   merge_bonus_minutes=DEFAULT_MERGE_BONUS, fixed=()):
     """CP-SAT: maximise weighted scheduled requests, then minimise minutes moved from the
     preferred start. Safety rules are hard constraints; blocks are merged afterwards."""
     if not requests:
-        return _finish(CPSAT, "NO_REQUESTS", [], 0, [], movements, rules)
+        return _finish(CPSAT, "NO_REQUESTS", [], 0, [], movements, rules, fixed)
 
     from ortools.sat.python import cp_model
 
@@ -335,6 +345,14 @@ def plan_optimized(requests, movements, known_sections, rules, step=5, time_limi
                 model.Add(start >= we).OnlyEnforceIf([present, side.Not()])
             day += timedelta(days=1)
 
+        # Approved blocks on the same section: entirely before or after them.
+        for j, f in enumerate(fixed):
+            if f.section_code != r.section_code:
+                continue
+            side = model.NewBoolVar(f"f{n}_{j}")
+            model.Add(start + d <= rel(f.start)).OnlyEnforceIf([present, side])
+            model.Add(start >= rel(f.end)).OnlyEnforceIf([present, side.Not()])
+
         pref = rel(_preferred(r))
         dev = model.NewIntVar(0, max(abs(lo * step - pref), abs(hi * step - pref)), f"d{n}")
         model.Add(dev >= start - pref).OnlyEnforceIf(present)
@@ -366,7 +384,13 @@ def plan_optimized(requests, movements, known_sections, rules, step=5, time_limi
     placements = []
     status_name = "NO_FEASIBLE_REQUESTS"
     if items:
-        model.AddCumulative([it[3] for it in items], [1] * len(items), rules.max_concurrent_blocks)
+        intervals, demands = [it[3] for it in items], [1] * len(items)
+        for q, (a, length, load) in enumerate(_fixed_load(fixed, rel, rules.max_concurrent_blocks)):
+            intervals.append(model.NewFixedSizeIntervalVar(a, length, f"a{q}"))
+            demands.append(load)
+        model.AddCumulative(intervals, demands, rules.max_concurrent_blocks)
+        for code in {it[0].section_code for it in items}:
+            model.AddNoOverlap([it[3] for it in items if it[0].section_code == code])
         model.Maximize(sum(terms))
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = time_limit
@@ -378,9 +402,9 @@ def plan_optimized(requests, movements, known_sections, rules, step=5, time_limi
             if ok and solver.Value(present):
                 placements.append(Placement(r, origin + timedelta(minutes=solver.Value(start))))
             elif ok:
-                unscheduled.append(Unscheduled(r.request_code, _diagnose(r, movements, rules, origin, step)))
+                unscheduled.append(Unscheduled(r.request_code, _diagnose(r, movements, rules, origin, step, fixed)))
             else:
                 unscheduled.append(Unscheduled(r.request_code, f"The solver found no plan (status {status_name})."))
 
-    groups = _merge(placements, movements, rules) if (merge and placements) else [[p] for p in placements]
-    return _finish(CPSAT, status_name, groups, len(requests), unscheduled, movements, rules)
+    groups = _merge(placements, movements, rules, fixed) if (merge and placements) else [[p] for p in placements]
+    return _finish(CPSAT, status_name, groups, len(requests), unscheduled, movements, rules, fixed)

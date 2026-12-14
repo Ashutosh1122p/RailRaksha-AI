@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { api } from "../services/api";
 import { useI18n } from "../i18n";
+import { useAuth } from "../auth";
 
 const DATASETS = {
   stations: ["code", "name", "division_code"],
@@ -38,6 +39,8 @@ function Stat({ label, value, color }) {
 
 export default function DataImport() {
   const { t } = useI18n();
+  const { can } = useAuth();
+  const planner = can("PLANNER");
   const [file, setFile] = useState(null);
   const [dataset, setDataset] = useState("");
   const [busy, setBusy] = useState(false);
@@ -180,11 +183,12 @@ export default function DataImport() {
 
       <button
         onClick={upload}
-        disabled={!file || busy}
+        disabled={!planner || !file || busy}
         className="px-5 py-2 rounded bg-ir-blue text-white font-semibold disabled:opacity-40"
       >
         {busy ? t("uploading") : t("preview")}
       </button>
+      {!planner && <p className="text-sm text-amber-700">{t("au_plannerOnly")}</p>}
       {error && <p className="text-red-600 text-sm">{error}</p>}
 
       {result && (

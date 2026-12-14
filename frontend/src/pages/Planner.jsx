@@ -28,7 +28,6 @@ export default function Planner() {
 
   useEffect(() => {
     if (!version) return;
-    setResult(null); setShown(null);
     api(`/api/graph?version=${encodeURIComponent(version)}`)
       .then((g) => {
         setGraph(g);
@@ -91,7 +90,7 @@ export default function Planner() {
       <div className="bg-white rounded-xl shadow-sm p-4 space-y-3">
         <label className="text-sm block">
           <div className="mb-1 text-slate-600">{t("version")}</div>
-          <select value={version} onChange={(e) => setVersion(e.target.value)} className={input}>
+          <select value={version} onChange={(e) => { setVersion(e.target.value); setResult(null); setShown(null); setError(""); }} className={input}>
             {versions.map((v) => <option key={v.id} value={v.version_code}>{v.version_code} ({v.status})</option>)}
           </select>
         </label>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { api } from "../services/api";
 import { useI18n } from "../i18n";
+import { useAuth } from "../auth";
 
 const hm = (s) => s.slice(11, 16);
 const stamp = (s) => s.slice(0, 16).replace("T", " ");
@@ -15,13 +16,12 @@ const input = "rounded border border-slate-300 bg-white px-3 py-2 text-sm";
 
 export default function Approvals() {
   const { t } = useI18n();
+  const { can } = useAuth();
+  const officer = can("OFFICER");
   const [blocks, setBlocks] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("ALL");
-  const [officer, setOfficer] = useState(() => {
-    try { return localStorage.getItem("officer") || ""; } catch { return ""; }
-  });
   const [pending, setPending] = useState(null);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,13 +38,6 @@ export default function Approvals() {
   }, [blocks]);
 
   const shown = (blocks || []).filter((b) => filter === "ALL" || b.status === filter);
-  const nameOk = officer.trim().length >= 2;
-
-  function changeOfficer(v) {
-    setOfficer(v);
-    try { localStorage.setItem("officer", v); } catch {}
-  }
-
   function start(code, decision) {
     setPending({ code, decision }); setComment(""); setError(""); setNotice("");
   }
@@ -57,7 +50,7 @@ export default function Approvals() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           block_code: pending.code, decision: pending.decision,
-          officer_reference: officer.trim(), comments: comment,
+          comments: comment,
         }),
       });
       setNotice(t(pending.decision === "APPROVED" ? "ap_doneApproved" : "ap_doneRejected"));
@@ -75,15 +68,7 @@ export default function Approvals() {
       <h1 className="text-3xl font-bold text-ir-blue">{t("ap_title")}</h1>
       <p className="text-sm text-slate-700">{t("ap_intro")}</p>
 
-      <div className="bg-white rounded-xl shadow-sm p-4 space-y-2 border-l-4 border-ir-saffron">
-        <label className="text-sm block">
-          <div className="mb-1 text-slate-600">{t("ap_officer")}</div>
-          <input value={officer} onChange={(e) => changeOfficer(e.target.value.slice(0, 100))}
-            placeholder={t("ap_officerPlaceholder")} className={input + " w-72"} />
-        </label>
-        <p className="text-xs text-slate-500">{t("ap_officerNote")}</p>
-        {!nameOk && <p className="text-xs text-amber-700">{t("ap_needName")}</p>}
-      </div>
+      {!officer && <p className="text-sm text-amber-700">{t("au_officerOnly")}</p>}
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
@@ -124,12 +109,12 @@ export default function Approvals() {
                     </div>
                   )}
 
-                  {b.status === "VALIDATED" && (
+                  {officer && b.status === "VALIDATED" && (
                     <div className="flex gap-2">
                       <button onClick={() => start(b.block_code, "APPROVED")}
-                        disabled={!nameOk || b.validation_status !== "PASSED"}
+                        disabled={b.validation_status !== "PASSED"}
                         className="px-3 py-1.5 rounded bg-green-700 text-white text-sm font-semibold disabled:opacity-40">{t("ap_approve")}</button>
-                      <button onClick={() => start(b.block_code, "REJECTED")} disabled={!nameOk}
+                      <button onClick={() => start(b.block_code, "REJECTED")}
                         className="px-3 py-1.5 rounded bg-red-700 text-white text-sm font-semibold disabled:opacity-40">{t("ap_reject")}</button>
                     </div>
                   )}
