@@ -17,6 +17,7 @@ from app.api.approvals import router as approvals_router
 from app.api.history import router as history_router
 from app.api.auth import router as auth_router
 from app.core.security import current_user
+from app.core.config import settings
 app = FastAPI(
     title="RailRaksha AI",
     description="Intelligent Railway Block and Mega-Block Planner",
@@ -24,12 +25,18 @@ app = FastAPI(
 )
 
 # NEW: frontend (Vite) ko backend se baat karne ki permission
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=[
+        origin.strip()
+        for origin in settings.CORS_ORIGINS.split(",")
+        if origin.strip()
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 app.include_router(auth_router)
 # login ke bina koi /api endpoint nahi (auth chhod kar)
